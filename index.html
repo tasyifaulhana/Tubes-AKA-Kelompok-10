@@ -1,0 +1,368 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Simulation - Binary Search</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<style>
+  :root{
+    --bg:#202020; --panel:#2a2a2a; --card:#f1f1f1; --ink:#fff; --muted:#9a9a9a;
+    --blue:#2f8fa8; --gray:#d9d9d9; --orange:#e8a45a; --green:#b9e08e;
+    --iter:#e8a45a; --rec:#7b3fe4;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);font-family:"Segoe UI",system-ui,sans-serif;display:flex;min-height:100vh}
+  main{flex:1;padding:40px 48px;min-width:0}
+  h1{font-size:30px;margin:0 0 6px}
+  .sub{color:var(--muted);font-size:14px;margin-bottom:26px}
+  .row{display:flex;gap:32px;flex-wrap:wrap;align-items:flex-start}
+  .viz{width:628px;max-width:100%}
+  .grid{display:grid;grid-template-columns:repeat(8,1fr);border:1px solid #111}
+  .cell{height:62px;display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:12px;color:#111;background:var(--gray);transition:background .25s,opacity .25s}
+  .cell b{font-size:14px}
+  .cell.out{opacity:.35}
+  .cell.in{background:var(--blue);color:#fff}
+  .cell.mid{background:var(--orange);color:#111;opacity:1}
+  .cell.found{background:var(--green);color:#111;opacity:1}
+  .info{background:var(--panel);margin-top:14px;padding:14px 16px;font-size:14px;line-height:1.55;border-radius:6px}
+  .info .target{font-weight:700;color:var(--orange)}
+  #log{max-height:150px;overflow:auto;font-family:Consolas,monospace;font-size:12.5px;margin-top:8px;color:#ccc}
+  .result{width:670px;max-width:100%;background:var(--card);color:#222;padding:12px 8px 0}
+  .chartbox{height:300px;padding:6px 10px}
+  .result h3{margin:18px 20px 12px;font-size:21px}
+  table{width:100%;border-collapse:collapse;font-size:15px}
+  th{background:#222;color:#fff;padding:12px 8px}
+  td{text-align:center;padding:10px 8px;border-bottom:1px solid #ccc;background:#fff}
+  .tbwrap{max-height:260px;overflow:auto}
+  aside{width:377px;background:#262626;padding:40px 24px;flex-shrink:0}
+  aside h2{text-align:center;font-size:30px;margin:30px 0 30px}
+  aside label{display:block;font-weight:700;font-size:18px;margin:18px 0 8px}
+  input,select{width:100%;background:#3a3a3a;color:#fff;border:none;padding:16px;font-size:17px;border-radius:6px;outline:none}
+  button{width:100%;border:none;color:#fff;font-weight:700;font-size:18px;padding:16px;border-radius:6px;cursor:pointer;margin-top:14px}
+  button:disabled{opacity:.5;cursor:not-allowed}
+  .b-start,.b-reset{background:linear-gradient(#7aa83a,#6fc92a)}
+  .b-iter{background:linear-gradient(#ef9a3a,#d97f14)}
+  .b-rec{background:linear-gradient(#6a2fd8,#4a14a8)}
+  .legend{margin:30px 0 0 12px;font-size:17px}
+  .legend div{display:flex;align-items:center;gap:14px;margin:12px 0}
+  .legend i{width:36px;height:36px;display:inline-block}
+  .note{font-size:12.5px;color:var(--muted);margin-top:6px;line-height:1.4}
+  .cx{margin-top:14px;font-size:13px;color:#ccc;line-height:1.6}
+  @media(max-width:1100px){body{flex-direction:column}aside{width:100%}main{padding:24px}}
+</style>
+</head>
+<body>
+<main>
+  <h1>Simulation - Binary Search</h1>
+  <div class="sub">Iteratif vs Rekursif pada data transaksi nasabah (diurutkan berdasarkan nominal) · Credit Card Fraud Detection Dataset</div>
+  <div class="row">
+    <div class="viz">
+      <div class="grid" id="grid"></div>
+      <div class="info">
+        <div id="status">Tekan <b>Run Iterative</b> atau <b>Run Recursive</b> untuk melihat langkah pencarian.</div>
+        <div id="log"></div>
+      </div>
+      <div class="info cx">
+        <b>Kompleksitas:</b><br>
+        Iteratif: waktu O(log n), memori O(1)<br>
+        Rekursif: waktu O(log n), memori O(log n) (call stack)
+      </div>
+    </div>
+    <div class="result">
+      <div class="chartbox"><canvas id="chart"></canvas></div>
+      <h3 id="recTitle">Records of Average Execution Time (K = 5)</h3>
+      <div class="tbwrap">
+        <table>
+          <thead><tr><th>Input Size</th><th>Iterative (ms)</th><th>Recursive (ms)</th><th>Faster</th></tr></thead>
+          <tbody id="tbody"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</main>
+
+<aside>
+  <h2>Control Panel</h2>
+  <button class="b-start" id="btnStart">Start Visualization</button>
+  <button class="b-reset" id="btnReset">Reset Chart</button>
+
+  <label>Data Source</label>
+  <select id="src">
+    <option value="syn">Synthetic (mirip distribusi Amount)</option>
+    <option value="csv">Upload creditcard.csv</option>
+  </select>
+  <input type="file" id="file" accept=".csv" style="display:none;margin-top:10px;font-size:13px;padding:10px">
+  <div class="note" id="srcNote">Data sintetik log-normal, sudah terurut. Nominal meniru kolom Amount pada dataset Kaggle.</div>
+
+  <label>Input Size</label>
+  <input type="number" id="n" value="1000" min="2" max="5000000">
+  <label>K (Loop)</label>
+  <input type="number" id="k" value="5" min="1" max="50">
+  <div class="note">Tiap loop mengukur 100.000 pencarian. Waktu yang ditampilkan adalah rata-rata K loop (ms per 100.000 pencarian).</div>
+
+  <button class="b-iter" id="btnIter">Run Iterative</button>
+  <button class="b-rec" id="btnRec">Run Recursive</button>
+
+  <div class="legend">
+    <div style="font-size:18px;font-weight:600;margin-bottom:6px">Tiles Index</div>
+    <div><i style="background:var(--blue)"></i>Rentang pencarian</div>
+    <div><i style="background:var(--orange)"></i>Mid</div>
+    <div><i style="background:var(--green)"></i>Ditemukan</div>
+  </div>
+</aside>
+
+<script>
+(() => {
+  const Q = 100000;            // jumlah pencarian per pengukuran
+  const SWEEP = [10,100,1000,10000,100000,1000000,5000000];
+  let sink = 0;
+  let csvSorted = null;        // Float64Array terurut dari CSV
+  const records = {};          // size -> {iter, rec}
+  const $ = id => document.getElementById(id);
+
+  // ---------- Data ----------
+  function normInv(p){
+    const q = Math.min(p, 1-p), t = Math.sqrt(-2*Math.log(q));
+    const z = t - (2.515517+0.802853*t+0.010328*t*t)/(1+1.432788*t+0.189269*t*t+0.001308*t*t*t);
+    return p < 0.5 ? -z : z;
+  }
+  function makeSynthetic(n){
+    const a = new Float64Array(n);
+    for(let i=0;i<n;i++){
+      const z = normInv((i+0.5)/n);
+      a[i] = Math.round(Math.exp(3.1+1.7*z)*100)/100;   // terurut naik
+    }
+    return a;
+  }
+  function makeData(n){
+    if($('src').value==='csv' && csvSorted){
+      const L = csvSorted.length, m = Math.min(n, L), a = new Float64Array(m);
+      for(let i=0;i<m;i++) a[i] = csvSorted[Math.floor(i*L/m)];
+      return a;
+    }
+    return makeSynthetic(n);
+  }
+  function maxSize(){ return ($('src').value==='csv' && csvSorted) ? csvSorted.length : 5000000; }
+  function makeTargets(a){
+    let s = 12345; const t = new Float64Array(Q);
+    for(let i=0;i<Q;i++){
+      s = (s*1664525+1013904223)>>>0;
+      t[i] = (i%4===3) ? -1 : a[s % a.length];   // 75% ada, 25% tidak ada
+    }
+    return t;
+  }
+
+  // ---------- Algoritma ----------
+  function bsIterative(a, x){
+    let lo = 0, hi = a.length-1;
+    while(lo <= hi){
+      const mid = (lo+hi) >>> 1;
+      if(a[mid] === x) return mid;
+      if(a[mid] < x) lo = mid+1; else hi = mid-1;
+    }
+    return -1;
+  }
+  function bsRecursive(a, x, lo, hi){
+    if(lo > hi) return -1;
+    const mid = (lo+hi) >>> 1;
+    if(a[mid] === x) return mid;
+    if(a[mid] < x) return bsRecursive(a, x, mid+1, hi);
+    return bsRecursive(a, x, lo, mid-1);
+  }
+
+  // ---------- Benchmark ----------
+  function measure(type, a, targets, K){
+    // warm-up
+    for(let i=0;i<5000;i++){ sink += type==='iter' ? bsIterative(a,targets[i]) : bsRecursive(a,targets[i],0,a.length-1); }
+    let total = 0;
+    for(let k=0;k<K;k++){
+      const t0 = performance.now();
+      if(type==='iter'){ for(let i=0;i<Q;i++) sink += bsIterative(a,targets[i]); }
+      else { const h=a.length-1; for(let i=0;i<Q;i++) sink += bsRecursive(a,targets[i],0,h); }
+      total += performance.now()-t0;
+    }
+    return total/K;
+  }
+  const tick = () => new Promise(r => setTimeout(r, 15));
+
+  // ---------- Chart & Tabel ----------
+  const chart = new Chart($('chart'), {
+    type:'line',
+    data:{labels:[],datasets:[
+      {label:'Iterative (Average)',data:[],borderColor:'#e8a45a',backgroundColor:'rgba(232,164,90,.35)',borderWidth:2,tension:.2,pointRadius:4},
+      {label:'Recursive (Average)',data:[],borderColor:'#7b3fe4',backgroundColor:'rgba(123,63,228,.35)',borderWidth:2,tension:.2,pointRadius:4}
+    ]},
+    options:{responsive:true,maintainAspectRatio:false,spanGaps:true,
+      scales:{
+        x:{title:{display:true,text:'Input Size (Jumlah Data Transaksi)'}},
+        y:{beginAtZero:true,title:{display:true,text:'Average Execution Time (ms / 100.000 pencarian)'}}
+      }}
+  });
+  function render(){
+    const sizes = Object.keys(records).map(Number).sort((a,b)=>a-b);
+    chart.data.labels = sizes.map(s=>s.toLocaleString('id-ID'));
+    chart.data.datasets[0].data = sizes.map(s=>records[s].iter ?? null);
+    chart.data.datasets[1].data = sizes.map(s=>records[s].rec ?? null);
+    chart.update();
+    $('tbody').innerHTML = sizes.map(s=>{
+      const r = records[s], f = v => v==null ? '-' : v.toFixed(3);
+      let faster = '-';
+      if(r.iter!=null && r.rec!=null) faster = Math.abs(r.iter-r.rec)<1e-9 ? 'Sama' : (r.iter<r.rec ? 'Iterative' : 'Recursive');
+      return `<tr><td>${s.toLocaleString('id-ID')}</td><td>${f(r.iter)}</td><td>${f(r.rec)}</td><td>${faster}</td></tr>`;
+    }).join('');
+    $('recTitle').textContent = `Records of Average Execution Time (K = ${$('k').value})`;
+  }
+  function record(size, type, ms){
+    (records[size] ||= {})[type] = ms;
+  }
+
+  // ---------- Visualisasi langkah ----------
+  const VN = 48;
+  let vArr = makeSynthetic(VN), animToken = 0;
+  function buildGrid(){
+    const g = $('grid'); g.innerHTML='';
+    vArr.forEach((v,i)=>{
+      const d = document.createElement('div');
+      d.className='cell'; d.id='c'+i;
+      d.innerHTML = `<b>${v.toFixed(2)}</b><span>[${i}]</span>`;
+      g.appendChild(d);
+    });
+  }
+  function paint(lo,hi,mid,found){
+    for(let i=0;i<VN;i++){
+      const c = $('c'+i);
+      c.className = 'cell' + (i<lo||i>hi ? ' out' : ' in');
+      if(i===mid) c.className = 'cell ' + (found ? 'found' : 'mid');
+    }
+  }
+  function traceIter(a,x){
+    const steps=[]; let lo=0,hi=a.length-1;
+    while(lo<=hi){
+      const mid=(lo+hi)>>>1; steps.push({lo,hi,mid,d:steps.length});
+      if(a[mid]===x) return {steps,idx:mid};
+      if(a[mid]<x) lo=mid+1; else hi=mid-1;
+    }
+    return {steps,idx:-1};
+  }
+  function traceRec(a,x){
+    const steps=[];
+    (function f(lo,hi,d){
+      if(lo>hi){ steps.push({lo,hi,mid:-1,d,base:true}); return -1; }
+      const mid=(lo+hi)>>>1; steps.push({lo,hi,mid,d});
+      if(a[mid]===x) return mid;
+      return a[mid]<x ? f(mid+1,hi,d+1) : f(lo,mid-1,d+1);
+    })(0,a.length-1,0);
+    const last = steps[steps.length-1];
+    return {steps, idx: (!last.base && vArr[last.mid]===x) ? last.mid : -1};
+  }
+  async function animate(type){
+    const token = ++animToken;
+    const missing = Math.random() < 0.25;
+    const x = missing ? -1 : vArr[Math.floor(Math.random()*VN)];
+    const {steps,idx} = type==='iter' ? traceIter(vArr,x) : traceRec(vArr,x);
+    $('status').innerHTML = `Mencari nominal <span class="target">${x<0?'(tidak ada di data)':x.toFixed(2)}</span> menggunakan <b>${type==='iter'?'Iteratif (while loop)':'Rekursif (pemanggilan fungsi)'}</b>`;
+    $('log').innerHTML = '';
+    paint(0,VN-1,-1,false);
+    for(let s=0;s<steps.length;s++){
+      await new Promise(r=>setTimeout(r,750));
+      if(token!==animToken) return;
+      const st = steps[s], last = s===steps.length-1;
+      if(st.base){
+        paint(VN,-1,-1,false);
+        $('log').innerHTML += `binarySearch(A, x, ${st.lo}, ${st.hi}) → lo &gt; hi, return -1 (depth ${st.d})<br>`;
+        continue;
+      }
+      const hit = last && idx===st.mid;
+      paint(st.lo,st.hi,st.mid,hit);
+      const v = vArr[st.mid];
+      const rel = hit ? 'DITEMUKAN' : (v<x ? `${v.toFixed(2)} &lt; x → cari kanan` : `${v.toFixed(2)} &gt; x → cari kiri`);
+      $('log').innerHTML += (type==='iter'
+        ? `Iterasi ${s+1}: low=${st.lo}, high=${st.hi}, mid=${st.mid} · ${rel}`
+        : `binarySearch(A, x, ${st.lo}, ${st.hi}) depth ${st.d}, mid=${st.mid} · ${rel}`) + '<br>';
+      $('log').scrollTop = $('log').scrollHeight;
+    }
+    $('log').innerHTML += `<b>Hasil: ${idx>=0?'index '+idx:'tidak ditemukan'} (${steps.length} ${type==='iter'?'iterasi':'pemanggilan'})</b>`;
+  }
+
+  // ---------- Kontrol ----------
+  const btns = ['btnStart','btnReset','btnIter','btnRec'].map($);
+  const lock = v => btns.forEach(b=>b.disabled=v);
+  function readInputs(){
+    let n = parseInt($('n').value), k = parseInt($('k').value);
+    const mx = maxSize();
+    if(!n || n<2) n=2;
+    if(n>mx){ n=mx; $('n').value=n; }
+    if(!k || k<1) k=1; if(k>50) k=50; $('k').value=k;
+    return {n,k};
+  }
+  async function runOne(type){
+    const {n,k} = readInputs();
+    lock(true);
+    $('status').textContent = 'Mengukur waktu eksekusi...';
+    await tick();
+    const a = makeData(n), t = makeTargets(a);
+    record(a.length, type, measure(type,a,t,k));
+    render(); lock(false);
+    animate(type);
+  }
+  $('btnIter').onclick = () => runOne('iter');
+  $('btnRec').onclick  = () => runOne('rec');
+
+  $('btnStart').onclick = async () => {
+    const {k} = readInputs(); const mx = maxSize();
+    const sizes = SWEEP.filter(s=>s<=mx); if(!sizes.length || sizes[sizes.length-1]<mx) sizes.push(mx);
+    lock(true);
+    for(const s of sizes){
+      $('status').textContent = `Visualisasi benchmark: input size ${s.toLocaleString('id-ID')}...`;
+      await tick();
+      const a = makeData(s), t = makeTargets(a);
+      record(a.length,'iter',measure('iter',a,t,k)); await tick();
+      record(a.length,'rec', measure('rec', a,t,k));
+      render(); await tick();
+    }
+    $('status').textContent = 'Selesai. Bandingkan kurva Iterative vs Recursive pada grafik.';
+    lock(false);
+  };
+  $('btnReset').onclick = () => {
+    Object.keys(records).forEach(k=>delete records[k]); render();
+    animToken++; buildGrid(); $('log').innerHTML='';
+    $('status').innerHTML = 'Chart di-reset. Jalankan kembali simulasi.';
+  };
+
+  // ---------- Sumber data ----------
+  $('src').onchange = () => {
+    const csv = $('src').value==='csv';
+    $('file').style.display = csv ? 'block' : 'none';
+    $('srcNote').textContent = csv
+      ? 'Pilih file creditcard.csv dari Kaggle. Kolom "Amount" akan diambil lalu diurutkan.'
+      : 'Data sintetik log-normal, sudah terurut. Nominal meniru kolom Amount pada dataset Kaggle.';
+  };
+  $('file').onchange = async e => {
+    const f = e.target.files[0]; if(!f) return;
+    $('srcNote').textContent = 'Membaca file...';
+    try{
+      const text = await f.text();
+      const lines = text.split('\n');
+      const head = lines[0].split(',').map(h=>h.replace(/"/g,'').trim().toLowerCase());
+      const ci = head.indexOf('amount');
+      if(ci<0) throw new Error('Kolom "Amount" tidak ditemukan');
+      const vals = [];
+      for(let i=1;i<lines.length;i++){
+        if(!lines[i]) continue;
+        const v = parseFloat(lines[i].split(',')[ci].replace(/"/g,''));
+        if(!isNaN(v)) vals.push(v);
+      }
+      csvSorted = Float64Array.from(vals).sort();
+      $('srcNote').textContent = `Berhasil: ${csvSorted.length.toLocaleString('id-ID')} transaksi dimuat dan diurutkan. Input size maksimum = ${csvSorted.length.toLocaleString('id-ID')}.`;
+      vArr = makeData(VN); buildGrid();
+    }catch(err){
+      csvSorted = null; $('srcNote').textContent = 'Gagal: '+err.message;
+    }
+  };
+
+  buildGrid(); render();
+})();
+</script>
+</body>
+</html>
